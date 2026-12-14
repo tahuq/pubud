@@ -1,0 +1,4 @@
+[project]
+name = "pubud"
+version = "0.1.0"
+description = "Posix convert checks for locale identifiers (python, single file, no dependencies)"
