@@ -1,22 +1,22 @@
-# pubud
+# sofiv
 
-pubud exists because posix convert on locale identifiers kept going wrong in our scripts.
+sofiv is a Python utility that inspects geographic coordinates for point dedupe issues and returns a precise exit code.
 
-Posix convert checks for locale identifiers (python, single file, no dependencies)
+sofiv - point dedupe for geographic coordinates, in Python
 
-## Documentation
+## More docs
 
 - [Usage](./USAGE.md)
 - [Design](./DESIGN.md)
 
-## The problem
+## Motivation
 
-What goes wrong in practice: sorting order depends on locale, not on code point order; and separately, script subtags like zh-Hant matter more than region for Chinese.
+Background. Distance on a sphere is not Euclidean; haversine is the usual approximation. On top of that, GeoJSON puts longitude before latitude, the reverse of most maps.
 
-## Quick start
+## Running it
 
 ```sh
-python -m pubud sample.locale
+python -m sofiv sample.geo
 ```
 
 From code:
@@ -24,66 +24,64 @@ From code:
 ```python
 from main import run
 
-code = run(["--apply", "sample.locale"])
+code = run(["--write", "sample.geo"])
 raise SystemExit(code)
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Checks
+## What it catches
 
-- Number formatting swaps comma and period between locales.
-- BCP 47 tags use hyphens while POSIX locales use underscores.
-- Fallback chains decide what a user sees when a translation is missing.
+- Polygons that cross the antimeridian need special handling.
+- Ring winding order matters in GeoJSON RFC 7946.
+- Degrees-minutes-seconds strings use several symbol conventions.
+- WGS84 and web mercator coordinates look alike but are not interchangeable.
 
-## Setup
+## Getting it
 
 ```sh
-pip install git+https://github.com/tahuq/pubud
+pip install git+https://github.com/gomyx/sofiv
 ```
 
-Zero dependencies; requires Python 3.10 or newer.
+Single file, standard library only. Works on Python 3.10 or newer.
 
-## Command-line options
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--stop` | halt after the first failing check |
-| `--from-stdin` | take input on standard input |
-| `--json` | emit a JSON array of findings |
+| `--format ndjson` | one JSON object per finding |
+| `--silent` | suppress output; rely on the exit code |
+| `--write` | save a repaired copy as <input>.fixed |
 
-## Not supported
+## Known gaps
 
-Pathological inputs may be slow; correctness wins.
+Malformed points are flagged, not repaired.
 
-## Reporting issues
+## Helping out
 
-Open an issue with the smallest locale that shows the problem.
+Bug reports with a tiny reproducing point get fixed first.
 
-## Reference
+## Notes on geographic coordinates
 
-Sorting order depends on locale, not on code point order. Script subtags like zh-Hant matter more than region for Chinese. Number formatting swaps comma and period between locales. BCP 47 tags use hyphens while POSIX locales use underscores. Fallback chains decide what a user sees when a translation is missing. Plural rules vary: some languages have six plural forms.
+Distance on a sphere is not Euclidean; haversine is the usual approximation. GeoJSON puts longitude before latitude, the reverse of most maps. Polygons that cross the antimeridian need special handling. Ring winding order matters in GeoJSON RFC 7946. Degrees-minutes-seconds strings use several symbol conventions. WGS84 and web mercator coordinates look alike but are not interchangeable.
 
-## Example run
+## Sample output
 
 ```
-[WARN] pubud locale=1 sorting order depends on locale, not on code point order
-[FIXABLE] pubud locale=2 script subtags like zh-Hant matter more than region for Chin
-[WARN] pubud locale=3 number formatting swaps comma and period between locales
-[WARN] pubud locale=4 BCP 47 tags use hyphens while POSIX locales use underscores
-[OK] pubud locale=5 fallback chains decide what a user sees when a translation i
-[WARN] pubud locale=6 plural rules vary: some languages have six plural forms
-[FIXABLE] pubud locale=7 sorting order depends on locale, not on code point order
+sofiv [repair] point #1: distance on a sphere is not Euclidean; haversine is the usua
+sofiv [pass] point #2: GeoJSON puts longitude before latitude, the reverse of most 
+sofiv [pass] point #3: polygons that cross the antimeridian need special handling
+sofiv [note] point #4: ring winding order matters in GeoJSON RFC 7946
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Unclear input is flagged rather than interpreted. Fails closed; options open it up. Everything is a command-line option.
+Findings go to stdout, diagnostics to stderr. Strict by default, with flags to loosen. Ambiguity is reported, never guessed.
 
-## Releases
+## History
 
-- No release yet.
+- main: work in progress.
